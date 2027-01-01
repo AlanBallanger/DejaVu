@@ -6,7 +6,7 @@ import { useEffect } from 'preact/hooks'
 import { route, swap } from './router.ts'
 import { sharedKind } from './shared.ts'
 import { enrich, films, load } from './store.ts'
-import { Icon, say, ToastView } from './ui.tsx'
+import { Icon, ToastView } from './ui.tsx'
 import { Library, Pick } from './pages/library.tsx'
 import { Attach, BrowsePage, Films } from './pages/discover.tsx'
 import { FilmPage } from './pages/film.tsx'
@@ -70,14 +70,22 @@ addEventListener('online', () => void enrich())
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const had = !!navigator.serviceWorker.controller
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload() })
+  let stale = false
+  // Recharge dès l'ouverture ou en arrière-plan, jamais au milieu d'une photo, d'un import ou d'une saisie.
+  const refresh = () => {
+    const safe = !['photo', 'import', 'cle', 'partage'].includes(route.value)
+    if (stale && safe && (performance.now() < 15_000 || document.hidden)) location.reload()
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return
+    stale = true
+    refresh()
+  })
   void navigator.serviceWorker.register('./sw.js').then((reg) => {
-    if (!reg) return
-    const offer = (w: ServiceWorker | null) => { if (w && navigator.serviceWorker.controller) say('Une nouvelle version est prête', 'Actualiser', () => w.postMessage('update'), 0) }
-    offer(reg.waiting)
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing
-      w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w) })
+    // Une application installée reste souvent ouverte des jours : on vérifie à chaque retour.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) refresh()
+      else void reg?.update().catch(() => {})
     })
   })
 }

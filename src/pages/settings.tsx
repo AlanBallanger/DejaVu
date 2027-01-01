@@ -49,6 +49,7 @@ export function Settings() {
         <p>{apiKey.value ? 'Connecté à TMDB.' : 'Non connecté. La recherche et les affiches demandent une clé gratuite.'}</p>
         <button class="btn" onClick={() => go('cle')}>{apiKey.value ? 'Changer de clé' : 'Connecter le catalogue'}</button>
       </section>
+      <p class="hint">Version du {__BUILD__}.</p>
       <p class="hint">Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. Disponibilités en streaming : JustWatch.</p>
     </main>
   )

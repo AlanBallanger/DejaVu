@@ -31,4 +31,4 @@ function precache(): Plugin {
   }
 }
 
-export default defineConfig({ base: './', plugins: [preact(), precache()], build: { target: 'es2022' } })
+export default defineConfig({ base: './', define: { __BUILD__: JSON.stringify(new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })) }, plugins: [preact(), precache()], build: { target: 'es2022' } })

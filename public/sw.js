@@ -5,17 +5,20 @@ const APP = 'app-' + VERSION
 const KEEP = [APP, 'posters', 'ocr-v1', 'shared']
 
 self.addEventListener('install', (e) => {
+  // Sans attente : un onglet oublié ne doit pas bloquer la mise à jour.
+  self.skipWaiting()
   e.waitUntil(caches.open(APP).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))))
 })
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
+      .then((ks) => {
+        // La version précédente reste en réserve pour une page encore ouverte dessus.
+        const old = ks.filter((k) => !KEEP.includes(k))
+        return Promise.all(old.slice(0, -1).map((k) => caches.delete(k)))
+      })
       .then(() => self.clients.claim()),
   )
-})
-self.addEventListener('message', (e) => {
-  if (e.data === 'update') self.skipWaiting()
 })
 
 async function receiveShare(request) {
@@ -32,7 +35,7 @@ async function receiveShare(request) {
 }
 
 async function cacheFirst(request, name) {
-  const hit = await caches.match(request.url, { ignoreVary: true })
+  const hit = (await caches.match(request.url, { ignoreVary: true, cacheName: APP })) ?? (await caches.match(request.url, { ignoreVary: true }))
   if (hit) return hit
   const res = await fetch(request)
   if (name && res.ok) (await caches.open(name)).put(request.url, res.clone())
