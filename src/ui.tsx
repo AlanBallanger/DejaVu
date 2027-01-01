@@ -2,7 +2,7 @@ import { signal } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { back, go, route } from './router.ts'
-import { films, remove, save, setStatus } from './store.ts'
+import { films, remove, save, setStatus, unsaved } from './store.ts'
 import { poster } from './tmdb.ts'
 import type { Movie, Status } from './types.ts'
 
@@ -10,13 +10,11 @@ const PATHS = {
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   bookmark: 'M6.5 4h11v16L12 16l-5.5 4Z',
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M15.5 8.5l-2 5-5 2 2-5Z',
-  plus: 'M12 5v14 M5 12h14',
   search: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z M16 16l4 4',
   camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4Z M12 10a3.2 3.2 0 1 0 0 6.400 3.2 3.2 0 0 0 0-6.400Z',
   back: 'M19 12H5 M11 6l-6 6 6 6',
   gear: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
   check: 'M5 12.5l4.500 4.500L19 7.500',
-  close: 'M6 6l12 12 M18 6L6 18',
 }
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
@@ -58,6 +56,11 @@ export const Bar = ({ title, children }: { title: string; children?: ComponentCh
   </header>
 )
 
+export const GearButton = () => {
+  const due = unsaved.value >= 15
+  return <button class={due ? 'round due' : 'round'} onClick={() => go('reglages')} aria-label={due ? 'Réglages, sauvegarde conseillée' : 'Réglages et sauvegarde'}><Icon name="gear" /></button>
+}
+
 export const Notice = ({ title, children }: { title: string; children?: ComponentChildren }) => (
   <div class="notice"><h2>{title}</h2>{children}</div>
 )
@@ -73,7 +76,7 @@ export function say(text: string, action?: string, run?: () => void, ms = 5000) 
   toast.value = { text, action, run }
   if (ms) timer = window.setTimeout(() => { toast.value = null }, ms)
 }
-const TABS = ['vus', 'avoir', 'decouvrir']
+const TABS = ['films', 'recherche', 'vus', 'avoir']
 // Changer de page fait disparaître un simple message, mais pas une action encore utile.
 route.subscribe(() => { if (toast.peek() && !toast.peek()!.action && performance.now() - shownAt > 1500) toast.value = null })
 export const ToastView = () => {

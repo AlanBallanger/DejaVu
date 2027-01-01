@@ -1,10 +1,10 @@
+import { Fragment } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import { normalize } from '../match.ts'
-import { go } from '../router.ts'
-import { films, ready, seen, unsaved, wish } from '../store.ts'
-import { apiKey } from '../tmdb.ts'
-import { Bar, duration, frShort, Icon, Notice, plural, Poster, Tile } from '../ui.tsx'
+import { go, swap } from '../router.ts'
+import { films, ready, seen, wish } from '../store.ts'
+import { Bar, duration, frShort, GearButton, Icon, Notice, plural, Poster, Tile } from '../ui.tsx'
 import type { Film, Status } from '../types.ts'
 
 type Sort = 'added' | 'date' | 'rating' | 'title' | 'year' | 'runtime'
@@ -36,7 +36,7 @@ function caption(f: Film, sort: Sort) {
   return null
 }
 
-export function Library({ status }: { status: Status }) {
+export function Library({ status, bare }: { status: Status; bare?: boolean }) {
   const list = status === 'seen' ? seen.value : wish.value
   const { q, sort, genre } = state[status]
   const genres = useMemo(() => genresOf(list), [list])
@@ -48,13 +48,14 @@ export function Library({ status }: { status: Status }) {
       .sort(compare[sort.value])
   }, [list, q.value, sort.value, genre.value])
 
+  const Wrap = bare ? Fragment : 'main'
   return (
-    <main>
-      <header class="top">
-        <h1>{status === 'seen' ? 'Vus' : 'À voir'}</h1>
+    <Wrap>
+      {!bare && <header class="top">
+        <h1>Vus</h1>
         {list.length > 0 && <p class="count">{plural(list.length, 'film', 'films')}</p>}
-        <button class={unsaved.value >= 15 ? 'round due' : 'round'} onClick={() => go('reglages')} aria-label={unsaved.value >= 15 ? 'Réglages, sauvegarde conseillée' : 'Réglages et sauvegarde'}><Icon name="gear" /></button>
-      </header>
+        <GearButton />
+      </header>}
       {ready.value && !list.length && <Empty status={status} />}
       {status === 'wish' && list.length > 1 && (
         <button class="pick" onClick={() => go('choisir')}><strong>On regarde quoi ?</strong><span>Choisir un film dans ma liste</span></button>
@@ -83,19 +84,17 @@ export function Library({ status }: { status: Status }) {
         </Notice>
       )}
       <div class="grid">{shown.map((f) => <Tile key={f.id} film={f} note={caption(f, sort.value)} />)}</div>
-    </main>
+    </Wrap>
   )
 }
 
 const Empty = ({ status }: { status: Status }) => (
-  <Notice title={status === 'seen' ? 'Quel est le dernier film que vous avez vu ?' : 'Un film vous fait envie ?'}>
+  <Notice title={status === 'seen' ? 'Vos films vus apparaîtront ici' : 'Rien de côté pour l’instant'}>
     <p>{status === 'seen'
-      ? 'Ajoutez-le en deux touches. La date et la note sont facultatives.'
-      : 'Gardez-le ici pour le retrouver le soir où vous chercherez quoi regarder.'}</p>
-    {apiKey.value
-      ? <button class="btn main" onClick={() => go('ajouter')}>Ajouter un film</button>
-      : <button class="btn main" onClick={() => go('cle')}>Connecter le catalogue</button>}
-    {status === 'seen' && apiKey.value && <button class="btn" onClick={() => go('import')}>Importer depuis Netflix</button>}
+      ? 'Ouvrez un film et touchez « Vu ». La date et la note sont facultatives.'
+      : 'Ouvrez un film qui vous tente et touchez « À voir ».'}</p>
+    <button class="btn main" onClick={() => swap('films')}>Parcourir les films</button>
+    {status === 'seen' && <button class="btn" onClick={() => go('import')}>Importer depuis Netflix</button>}
   </Notice>
 )
 

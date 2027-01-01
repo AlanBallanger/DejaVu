@@ -6,6 +6,15 @@ import type { Film, Movie, Status } from './types.ts'
 const db = openDB('dejavu', 1, { upgrade(d) { d.createObjectStore('films', { keyPath: 'id' }); d.createObjectStore('meta') } })
 
 export const films = signal<Map<number, Film>>(new Map())
+/** Films écartés des recommandations. */
+export const hidden = signal<Set<number>>(new Set())
+export async function setHidden(id: number, on: boolean) {
+  const next = new Set(hidden.value)
+  if (on) next.add(id)
+  else next.delete(id)
+  hidden.value = next
+  await setMeta('hidden', [...next])
+}
 export const ready = signal(false)
 export const seen = computed(() => [...films.value.values()].filter((f) => f.status === 'seen'))
 export const wish = computed(() => [...films.value.values()].filter((f) => f.status === 'wish'))
@@ -17,6 +26,7 @@ export async function load() {
   const all = (await (await db).getAll('films')) as Film[]
   films.value = new Map(all.map((f) => [f.id, f]))
   exportedAt.value = (await getMeta<number>('exportedAt')) ?? 0
+  hidden.value = new Set((await getMeta<number[]>('hidden')) ?? [])
   ready.value = true
 }
 

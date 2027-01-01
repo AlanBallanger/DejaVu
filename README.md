@@ -10,11 +10,16 @@ Ma collection de films : ceux que j'ai vus, ceux que je veux voir. Application w
 
 ## Ce que fait l'application
 
-- **Vus / À voir** : ajout en une touche depuis la recherche ; date et note sur 10 facultatives ; recherche, tri, genre ; « On regarde quoi ? » propose un film.
-- **Découvrir** : en salle, prochaines sorties (dates françaises), genres, thèmes.
+- **Films** : tout le catalogue, avec recherche, films en salle, prochaines sorties (dates françaises), genres et thèmes.
+- **À voir** : recommandations calculées sur le téléphone, et la liste des films mis de côté.
+- **Vus** : ma collection ; date et note sur 10 facultatives ; recherche, tri, genre.
 - **Image** : lit un titre sur une photo ou une capture avec Tesseract, sur l'appareil. On peut aussi partager une capture vers Dejavu.
 - **Netflix** : import du fichier d'historique (`netflix.com/viewingactivity` → « Tout télécharger »). Les séries sont écartées et les films déjà importés ne sont pas reproposés.
 - **Hors connexion** : collection, fiches et affiches restent consultables.
+
+### Comment marchent les recommandations ?
+
+Les films les mieux notés et les plus récents servent de point de départ (`src/reco.ts`). Chacun « vote » pour les films que TMDB en rapproche ; le total est pondéré par mes notes, mes genres préférés et la qualité du film, puis varié. Aucune IA, aucun serveur.
 
 ### Pourquoi pas de connexion directe à Netflix ?
 

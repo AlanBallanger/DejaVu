@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals'
 
-const read = () => location.hash.replace(/^#\/?/, '') || 'vus'
+const read = () => location.hash.replace(/^#\/?/, '') || 'films'
 export const route = signal(read())
 const scrolls = new Map<string, number>()
 let current = location.hash
@@ -27,5 +27,5 @@ export function swap(path: string) {
   location.replace('#/' + path)
 }
 export function back() {
-  if (depth > 0) { depth--; history.back() } else swap('vus')
+  if (depth > 0) { depth--; history.back() } else swap('films')
 }

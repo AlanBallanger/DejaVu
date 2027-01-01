@@ -3,7 +3,7 @@ import type { Candidate } from '../match.ts'
 import { go } from '../router.ts'
 import { attach, manualFilm, setStatus } from '../store.ts'
 import { ApiError, apiKey, browse, GENRES, search, THEMES, type Browse } from '../tmdb.ts'
-import { Bar, frShort, Icon, Notice, Row, say, Tile } from '../ui.tsx'
+import { Bar, frShort, GearButton, Icon, Notice, Row, say, Tile } from '../ui.tsx'
 
 export function Problem({ error, retry }: { error: Error; retry?: () => void }) {
   if (error instanceof ApiError && error.kind === 'key')
@@ -11,24 +11,44 @@ export function Problem({ error, retry }: { error: Error; retry?: () => void }) 
   return <Notice title="Impossible de charger"><p>{error.message}</p>{retry && <button class="btn" onClick={retry}>Réessayer</button>}</Notice>
 }
 
-export function Discover() {
+/** Premier onglet : le catalogue, et la recherche au même endroit. */
+export function Films({ path }: { path: string }) {
+  const searching = path !== 'films'
+  const [q, setQ] = useState(searching ? last.q : '')
+  // Le bouton retour d'Android ferme la recherche au lieu de quitter l'application.
+  useEffect(() => { if (!searching) setQ('') }, [path])
   return (
     <main>
-      <header class="top"><h1>Découvrir</h1></header>
-      <button class="field fake" onClick={() => go('ajouter')}><Icon name="search" />Chercher un film</button>
-      {apiKey.value ? (
-        <>
-          <Shelf title="En salle en ce moment" path="parcourir/now" query={{ kind: 'now' }} />
-          <Shelf title="Prochaines sorties" path="parcourir/soon" query={{ kind: 'soon' }} />
-        </>
-      ) : <Problem error={new ApiError('key', 'Une clé gratuite donne accès aux films, aux affiches et aux sorties françaises.')} />}
-      <section><h2>Genres</h2>
-        <div class="chips wrap">{GENRES.map(([id, n]) => <button class="chip" onClick={() => go(`parcourir/genre/${id}`)}>{n}</button>)}</div>
-      </section>
-      <section><h2>Thèmes</h2>
-        <div class="chips wrap">{THEMES.map(([n, k]) => <button class="chip" onClick={() => go(`parcourir/theme/${encodeURIComponent(k)}`)}>{n}</button>)}</div>
-      </section>
+      <header class="top"><h1>Films</h1><GearButton /></header>
+      <SearchBar q={q} focus={path === 'ajouter'} onInput={(v) => { setQ(v); if (!searching && v) go('recherche') }} />
+      {q.trim() ? <Results q={q} clear={() => setQ('')} /> : !apiKey.value
+        ? <Problem error={new ApiError('key', 'Une clé gratuite donne accès aux films, aux affiches et aux sorties françaises.')} />
+        : (
+          <>
+            <div class="chips" role="group" aria-label="Genres">{GENRES.map(([id, n]) => <button class="chip" onClick={() => go(`parcourir/genre/${id}`)}>{n}</button>)}</div>
+            <Shelf title="En salle en ce moment" path="parcourir/now" query={{ kind: 'now' }} />
+            <Shelf title="Prochaines sorties" path="parcourir/soon" query={{ kind: 'soon' }} />
+            <section><h2>Thèmes</h2>
+              <div class="chips">{THEMES.map(([n, k]) => <button class="chip" onClick={() => go(`parcourir/theme/${encodeURIComponent(k)}`)}>{n}</button>)}</div>
+            </section>
+            <section><h2>Tous les films</h2><Catalogue kind="all" /></section>
+          </>
+        )}
     </main>
+  )
+}
+
+function SearchBar({ q, onInput, focus, plain }: { q: string; onInput: (v: string) => void; focus?: boolean; plain?: boolean }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (focus) input.current?.focus() }, [])
+  return (
+    <div class="searchbar">
+      <label class="field"><Icon name="search" />
+        <input ref={input} type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher un film" aria-label="Chercher un film" value={q}
+          onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      </label>
+      {!plain && <button class="round solid" onClick={() => go('photo')} aria-label="Reconnaître un titre sur une image"><Icon name="camera" /></button>}
+    </div>
   )
 }
 
@@ -52,7 +72,7 @@ function Shelf({ title, path, query }: { title: string; path: string; query: Bro
 
 const pages = new Map<string, { films: Candidate[]; page: number; more: boolean }>()
 
-export function BrowsePage({ kind, value }: { kind: Browse['kind']; value?: string }) {
+function Catalogue({ kind, value }: { kind: Browse['kind']; value?: string }) {
   const [sort, setSort] = useState<'popular' | 'best'>('popular')
   const key = `${kind}/${value}/${sort}`
   const [, refresh] = useState(0)
@@ -82,12 +102,9 @@ export function BrowsePage({ kind, value }: { kind: Browse['kind']; value?: stri
     return () => o.disconnect()
   }, [key, data?.page])
 
-  const title = kind === 'now' ? 'En salle' : kind === 'soon' ? 'Prochaines sorties'
-    : kind === 'genre' ? GENRES.find((g) => String(g[0]) === value)?.[1] ?? 'Genre' : THEMES.find((t) => t[1] === value)?.[0] ?? 'Thème'
   return (
-    <main>
-      <Bar title={title} />
-      {(kind === 'genre' || kind === 'theme') && (
+    <>
+      {kind !== 'now' && kind !== 'soon' && (
         <div class="chips">
           <button class="chip" aria-pressed={sort === 'popular'} onClick={() => setSort('popular')}>Populaires</button>
           <button class="chip" aria-pressed={sort === 'best'} onClick={() => setSort('best')}>Mieux notés</button>
@@ -100,40 +117,40 @@ export function BrowsePage({ kind, value }: { kind: Browse['kind']; value?: stri
       {data && !data.films.length && !data.more && <Notice title="Aucun film trouvé" />}
       {error && <Problem error={error} retry={more} />}
       <div ref={end} />
-    </main>
+    </>
   )
+}
+
+export function BrowsePage({ kind, value }: { kind: Browse['kind']; value?: string }) {
+  const title = kind === 'now' ? 'En salle' : kind === 'soon' ? 'Prochaines sorties'
+    : kind === 'genre' ? GENRES.find((g) => String(g[0]) === value)?.[1] ?? 'Genre' : THEMES.find((t) => t[1] === value)?.[0] ?? 'Thème'
+  return <main><Bar title={title} /><Catalogue kind={kind} value={value} /></main>
 }
 
 const last = { q: '', results: null as Candidate[] | null }
 
-/** Recherche dans le catalogue. Avec `attachTo`, relie un film saisi à la main à sa fiche. */
-export function Search({ attachTo, initial }: { attachTo?: number; initial?: string }) {
-  const [q, setQ] = useState(initial ?? last.q)
-  const [results, setResults] = useState<Candidate[] | null>(initial ? null : last.results)
+function Results({ q, attachTo, clear }: { q: string; attachTo?: number; clear?: () => void }) {
+  const [results, setResults] = useState<Candidate[] | null>(!attachTo && last.q === q ? last.results : null)
   const [error, setError] = useState<Error | null>(null)
-  const input = useRef<HTMLInputElement>(null)
   const [attempt, setAttempt] = useState(0)
-  useEffect(() => { if (!q) input.current?.focus() }, [])
   useEffect(() => {
     let live = true
     const t = setTimeout(async () => {
-      if (!attachTo) last.q = q
-      if (!q.trim()) { setResults(null); setError(null); last.results = null; return }
       try {
         const r = await search(q)
         if (!live) return
         setResults(r)
         setError(null)
-        if (!attachTo) last.results = r
+        if (!attachTo) Object.assign(last, { q, results: r })
       } catch (e) { if (live) { setError(e as Error); setResults(null) } }
     }, 250)
     return () => { live = false; clearTimeout(t) }
   }, [q, attempt])
-
-  const manual = async (status: 'seen' | 'wish') => {
-    await setStatus(manualFilm(q.trim()), status)
-    say(`« ${q.trim()} » ajouté sans fiche`)
-    setQ('')
+  const manual = async () => {
+    const film = manualFilm(q.trim())
+    await setStatus(film, 'seen')
+    clear?.()
+    go(`film/${film.id}`)
   }
   const link = async (m: Candidate) => {
     await attach(attachTo!, m)
@@ -141,31 +158,21 @@ export function Search({ attachTo, initial }: { attachTo?: number; initial?: str
     history.go(-2)
   }
   return (
-    <main>
-      <Bar title={attachTo ? 'Retrouver la fiche' : 'Ajouter un film'} />
-      <div class="searchbar">
-        <label class="field"><Icon name="search" />
-          <input ref={input} type="search" enterkeyhint="search" autocomplete="off" placeholder="Titre du film" aria-label="Titre du film" value={q}
-            onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-        </label>
-        {!attachTo && <button class="round solid" onClick={() => go('photo')} aria-label="Reconnaître un titre sur une image"><Icon name="camera" /></button>}
-      </div>
+    <>
       {error && <Problem error={error} retry={() => setAttempt((n) => n + 1)} />}
+      {results && !results.length && <p class="hint">Aucun film ne porte ce titre dans le catalogue.</p>}
       {results && (
         <ul class="rows">
-          {results.map((f) => (
-            <Row key={f.id} film={f}>{attachTo ? <button class="btn small" onClick={() => link(f)}>Choisir</button> : undefined}</Row>
-          ))}
+          {results.map((f) => <Row key={f.id} film={f}>{attachTo ? <button class="btn small" onClick={() => link(f)}>Choisir</button> : undefined}</Row>)}
         </ul>
       )}
-      {!attachTo && q.trim() && (results || error) && (
-        <div class="manual">
-          <p>{results?.length ? 'Pas dans cette liste ?' : error ? 'Vous pouvez quand même le noter :' : 'Ce titre est introuvable dans le catalogue.'} Ajoutez « {q.trim()} » sans fiche.</p>
-          <button class="btn small" onClick={() => manual('seen')}>Vu</button>
-          <button class="btn small" onClick={() => manual('wish')}>À voir</button>
-        </div>
-      )}
-      {!q && !attachTo && <p class="hint">Cherchez par titre français ou original. L’appareil photo lit un titre affiché sur un écran ou dans une capture.</p>}
-    </main>
+      {!attachTo && (results || error) && <button class="link quiet" onClick={manual}>Film introuvable ? L’ajouter à la main</button>}
+    </>
   )
+}
+
+/** Relie un film saisi à la main à sa fiche du catalogue. */
+export function Attach({ id, title }: { id: number; title: string }) {
+  const [q, setQ] = useState(title)
+  return <main><Bar title="Retrouver la fiche" /><SearchBar q={q} onInput={setQ} plain />{q.trim() && <Results q={q} attachTo={id} />}</main>
 }

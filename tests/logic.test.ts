@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { parseCsv, toCsv } from '../src/csv'
 import { findSeries, parseDates, rank, readImport, similarity, titleGuesses, type Candidate } from '../src/match'
 import { fromJson, toCsvExport, toJson, toMerge } from '../src/backup'
+import { pickSeeds, recommend } from '../src/reco'
 import type { Film } from '../src/types'
 
 const cand = (id: number, title: string, year: number, votes = 100, originalTitle = title): Candidate => ({
@@ -57,4 +58,22 @@ test('sauvegarde : aller-retour JSON et CSV, fusion', () => {
   expect(() => fromJson('{}')).toThrow()
   const cur = new Map([[1, film(1, { updatedAt: 5 })]])
   expect(toMerge([film(1, { updatedAt: 3 }), film(2)], cur).map((x) => x.id)).toEqual([2])
+})
+
+test('recommandations : notes, genres, films connus ou écartés, variété', () => {
+  const loved = film(1, { title: 'Aimé', rating: 10, genres: ['Drame'] })
+  const hated = film(2, { title: 'Détesté', rating: 2, genres: ['Horreur'] })
+  const ok = film(3, { title: 'Correct', rating: 6, genres: ['Comédie'] })
+  const lib = [loved, hated, ok]
+  expect(pickSeeds(lib).map((f) => f.id)).toEqual([1, 3])
+  const c = (id: number, genres: string[], average = 7) => ({ ...cand(id, 'F' + id, 2000, 2000), genres, average })
+  const near = [{ seed: loved, list: [c(3, []), c(10, ['Drame']), c(11, ['Horreur']), c(12, ['Drame'], 4), c(99, ['Drame'])] }, { seed: ok, list: [c(20, ['Comédie']), c(10, ['Drame'])] }]
+  const r = recommend(lib, near, new Set([99]))
+  const ids = r.map((x) => x.film.id)
+  expect(r[0]).toMatchObject({ film: { id: 10 }, because: 'Aimé' })
+  expect(ids).not.toContain(3)
+  expect(ids).not.toContain(99)
+  expect(ids.indexOf(11)).toBeGreaterThan(0)
+  expect(ids.indexOf(12)).toBeGreaterThan(ids.indexOf(11))
+  expect(recommend(lib, [], new Set())).toEqual([])
 })

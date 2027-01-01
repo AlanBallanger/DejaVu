@@ -22,7 +22,7 @@ const BASE = `http://localhost:${server.address().port}/DejaVu/`
 const T = ['Le Grand Bleu|1988', 'Dune|2021', 'Dune|1984', 'Roma|2018', 'La Haine|1995', 'Parasite|2019', 'Le Fabuleux Destin d’Amélie Poulain|2001', 'Heat|1995', 'Portrait de la jeune fille en feu|2019', 'Interstellar|2014',
   'Les Demoiselles de Rochefort|1967', 'Playtime|1967', 'Anatomie d’une chute|2023', 'Le Samouraï|1967', 'Mad Max : Fury Road|2015', 'Persepolis|2007', 'In the Mood for Love|2000', 'La Jetée|1962', 'Un prophète|2009', 'Whiplash|2014', 'Alien|1979']
 const G = [18, 878, 28, 35, 53, 80, 16]
-const MOVIES = T.map((t, i) => { const [title, y] = t.split('|'); return { id: i + 1, title, original_title: title, release_date: `${y}-05-11`, poster_path: `/${i + 1}.jpg`, backdrop_path: `/b${i + 1}.jpg`, genre_ids: [G[i % 7], G[(i + 2) % 7]], overview: 'Deux amis d’enfance, séparés puis réunis par la même passion, se défient jusqu’aux limites du raisonnable. Un récit ample sur la rivalité, la mer et ce que l’on choisit de laisser derrière soi.', vote_count: 9000 - i * 300 } })
+const MOVIES = T.map((t, i) => { const [title, y] = t.split('|'); return { id: i + 1, title, original_title: title, release_date: `${y}-05-11`, poster_path: `/${i + 1}.jpg`, backdrop_path: `/b${i + 1}.jpg`, genre_ids: [G[i % 7], G[(i + 2) % 7]], overview: 'Deux amis d’enfance, séparés puis réunis par la même passion, se défient jusqu’aux limites du raisonnable. Un récit ample sur la rivalité, la mer et ce que l’on choisit de laisser derrière soi.', vote_average: 7.5, vote_count: 9000 - i * 300 } })
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 const soon = new Date(Date.now() + 9 * 864e5).toISOString()
 const releases = (date) => ({ results: [{ iso_3166_1: 'FR', release_dates: [{ type: 3, release_date: date }] }] })
@@ -37,6 +37,8 @@ function api(u) {
   }
   if (p === '/search/keyword') return [200, { results: [{ id: 99, name: u.searchParams.get('query') }] }]
   if (p === '/discover/movie') { const n = Number(u.searchParams.get('page')); return [200, { results: n === 1 ? MOVIES : [], total_pages: 1 }] }
+  const rec = p.match(/^\/movie\/(\d+)\/recommendations$/)
+  if (rec) return [200, { results: [1, 2, 3, 4, 5].map((k) => MOVIES[(Number(rec[1]) + k * 2) % MOVIES.length]) }]
   const m = p.match(/^\/movie\/(\d+)(\/release_dates)?$/)
   if (m?.[2]) return [200, releases(soon)]
   if (m) {
@@ -97,19 +99,22 @@ async function collection() {
     await shot('02-cle')
     await page.getByLabel('Clé d’API TMDB').fill('bonne')
     await btn('Connecter').click()
-    await btn('Ajouter un film').first().waitFor()
+    await page.locator('.grid a.tile').nth(5).waitFor()
+    await shot('03-films')
   })
   await step('ajout en une touche, annulation, fiche complétée', async () => {
-    await page.locator('nav .add').click()
-    await page.getByLabel('Titre du film').fill('dune 2021')
+    await page.getByLabel('Chercher un film').fill('dune 2021')
     const row = page.locator('.row').filter({ hasText: '2021' })
     await row.getByRole('button', { name: 'Vu', exact: true }).click()
     assert.equal(await page.locator('.row').count(), 1)
-    await shot('03-recherche')
+    await shot('04-recherche')
     await btn('Annuler').click()
     await page.locator('.act[aria-pressed=false]').first().waitFor()
-    await page.getByLabel('Titre du film').fill('grand')
+    await page.getByLabel('Chercher un film').fill('grand')
     await page.locator('.row').filter({ hasText: 'Grand Bleu' }).getByRole('button', { name: 'Vu', exact: true }).click()
+    await page.goBack()
+    await page.waitForFunction(() => document.querySelector('.searchbar input').value === '')
+    await page.getByLabel('Chercher un film').fill('grand')
     await page.locator('.row-main').first().click()
     await page.getByText('11 mai 1988').waitFor()
     await page.getByText('Canal+').waitFor()
@@ -119,19 +124,20 @@ async function collection() {
     await page.getByText('Ma note : 8 sur 10').waitFor()
     await btn('Aujourd’hui').click()
     await btn('Effacer').waitFor()
-    await shot('04-fiche')
+    await shot('05-fiche')
     await page.reload()
     await page.getByText('Ma note : 8 sur 10').waitFor()
   })
   await step('découverte : sorties, genre, thème, retour', async () => {
-    await page.goto(BASE + '#/decouvrir')
+    await page.goto(BASE + '#/films')
     await page.locator('.shelf .tile-note').first().waitFor()
-    await shot('05-decouvrir')
     await btn('Science-fiction').click()
+    await page.getByRole('heading', { name: 'Science-fiction' }).waitFor()
     await page.locator('.grid a.tile').nth(5).waitFor()
     await shot('06-genre')
     await btn('Retour').click()
     await btn('Voyage dans le temps').click()
+    await page.getByRole('heading', { name: 'Voyage dans le temps' }).waitFor()
     await page.locator('.grid a.tile').first().waitFor()
     assert.ok(calls.some((c) => c.includes('with_keywords=99')))
     await page.evaluate(() => scrollTo(0, 300)); await page.waitForTimeout(100)
@@ -168,11 +174,27 @@ async function collection() {
       await page.locator('.film > .actions .act[aria-pressed=true]').waitFor()
     }
     await page.goto(BASE + '#/avoir')
+    await btn('Ma liste (6)').click()
     await page.locator('.grid a.tile').nth(5).waitFor()
     await shot('09-a-voir')
     await page.locator('.pick').click()
     await btn('Proposer un autre film').click()
     await shot('10-choisir')
+  })
+  await step('recommandations', async () => {
+    await page.goto(BASE + '#/avoir')
+    await btn('Pour moi').click()
+    const first = page.locator('.grid.large a.tile').first()
+    await first.waitFor()
+    await page.waitForTimeout(400)
+    await shot('08b-pour-moi')
+    const label = await first.getAttribute('aria-label')
+    assert.match(await first.innerText(), /Comme /)
+    await first.click()
+    await btn('Ne pas me le recommander').click()
+    await btn('Retour').click()
+    await page.locator('.grid.large').waitFor()
+    assert.equal(await page.getByLabel(label, { exact: true }).count(), 0)
   })
   await step('ma liste : recherche, tri', async () => {
     await page.goto(BASE + '#/vus')
@@ -186,14 +208,15 @@ async function collection() {
     await btn('Effacer les filtres').click()
   })
   await step('film sans fiche, puis relié', async () => {
-    await page.goto(BASE + '#/ajouter')
-    await page.getByLabel('Titre du film').fill('Whiplash director cut')
-    await page.locator('.manual').getByRole('button', { name: 'Vu', exact: true }).click()
+    await page.goto(BASE + '#/films')
+    await page.getByLabel('Chercher un film').fill('Whiplash director cut')
+    await btn('Film introuvable ? L’ajouter à la main').click()
+    await btn('Retrouver sa fiche').waitFor()
     await page.goto(BASE + '#/vus')
     await page.getByLabel('Trier').selectOption('added')
     await page.locator('.grid .tile').first().click()
     await btn('Retrouver sa fiche').click()
-    await page.getByLabel('Titre du film').fill('whiplash')
+    await page.getByLabel('Chercher un film').fill('whiplash')
     await btn('Choisir').click()
     await page.getByText('retrouvée').waitFor()
     await page.locator('.grid').waitFor()
@@ -245,7 +268,7 @@ async function small() {
   const { page, shot, step } = await open(true)
   await step('petit écran (320 px), textes longs', async () => {
     await page.setViewportSize({ width: 320, height: 640 })
-    for (const r of ['vus', 'avoir', 'decouvrir', 'film/7', 'ajouter', 'reglages', 'import', 'cle', 'choisir']) { await page.goto(BASE + '#/' + r); await shot('petit-' + r.replace('/', '-')) }
+    for (const r of ['vus', 'avoir', 'films', 'film/7', 'ajouter', 'reglages', 'import', 'cle', 'choisir']) { await page.goto(BASE + '#/' + r); await shot('petit-' + r.replace('/', '-')) }
   })
 
 }

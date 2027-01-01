@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { back, go } from '../router.ts'
-import { films, movieOnly, patch, save } from '../store.ts'
+import { films, hidden, movieOnly, patch, save, setHidden } from '../store.ts'
 import { backdrop, details, type Details } from '../tmdb.ts'
 import type { Movie } from '../types.ts'
 import { Actions, duration, frDate, Icon, Poster, today } from '../ui.tsx'
@@ -48,6 +48,11 @@ export function FilmPage({ id }: { id: number }) {
         </div>
       </div>
       <Actions film={film} />
+      {!mine && id > 0 && (
+        <button class="link quiet" onClick={() => setHidden(id, !hidden.value.has(id))}>
+          {hidden.value.has(id) ? 'Me le recommander à nouveau' : 'Ne pas me le recommander'}
+        </button>
+      )}
       {mine?.status === 'seen' && (
         <section class="mine">
           <div class="date-line">

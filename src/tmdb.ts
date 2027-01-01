@@ -69,7 +69,7 @@ function summary(r: any): Candidate {
     id: r.id, title: r.title || r.original_title, originalTitle: r.original_title ?? '', year: yearOf(r.release_date),
     release: null, poster: r.poster_path ?? null, backdrop: r.backdrop_path ?? null,
     genres: (r.genre_ids ?? []).map((g: number) => GENRES.find((x) => x[0] === g)?.[1]).filter(Boolean),
-    runtime: null, overview: r.overview ?? '', directors: [], cast: [], detailsAt: 0, votes: r.vote_count ?? 0,
+    runtime: null, overview: r.overview ?? '', directors: [], cast: [], detailsAt: 0, votes: r.vote_count ?? 0, average: r.vote_average ?? 0,
   }
 }
 
@@ -115,8 +115,12 @@ export async function details(id: number): Promise<Details> {
   }
 }
 
+/** Films que TMDB rapproche de celui-ci, d'après son public. */
+export const similar = async (id: number): Promise<Candidate[]> =>
+  (await get(`/movie/${id}/recommendations`)).results.map(summary)
+
 const day = (offset: number) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10)
-export type Browse = { kind: 'now' | 'soon' | 'genre' | 'theme'; value?: string; sort?: 'popular' | 'best' }
+export type Browse = { kind: 'all' | 'now' | 'soon' | 'genre' | 'theme'; value?: string; sort?: 'popular' | 'best' }
 
 export async function browse(b: Browse, page = 1): Promise<{ films: Candidate[]; more: boolean }> {
   const p: Record<string, string | number> = { page, include_adult: 'false', region: 'FR', sort_by: 'popularity.desc' }
@@ -125,9 +129,9 @@ export async function browse(b: Browse, page = 1): Promise<{ films: Candidate[];
     p['release_date.gte'] = b.kind === 'now' ? day(-42) : day(1)
     p['release_date.lte'] = b.kind === 'now' ? day(0) : day(120)
   } else {
-    if (b.sort === 'best') { p.sort_by = 'vote_average.desc'; p['vote_count.gte'] = b.kind === 'genre' ? 1000 : 300 }
+    if (b.sort === 'best') { p.sort_by = 'vote_average.desc'; p['vote_count.gte'] = b.kind === 'theme' ? 300 : 1000 }
     if (b.kind === 'genre') p.with_genres = b.value!
-    else {
+    else if (b.kind === 'theme') {
       const ks = (await get('/search/keyword', { query: b.value! })).results as { id: number; name: string }[]
       const k = ks.find((x) => x.name.toLowerCase() === b.value) ?? ks[0]
       if (!k) return { films: [], more: false }

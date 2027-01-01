@@ -24,7 +24,7 @@ export function similarity(a: string, b: string): number {
   return Math.min(0.99, (2 * hits) / (x.length + y.length - 2))
 }
 
-export interface Candidate extends Movie { votes: number }
+export interface Candidate extends Movie { votes: number; average?: number }
 
 export const titleScore = (q: string, m: Movie) => Math.max(similarity(q, m.title), similarity(q, m.originalTitle))
 
