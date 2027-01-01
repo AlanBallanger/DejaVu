@@ -1,0 +1,60 @@
+import { expect, test } from 'vitest'
+import { parseCsv, toCsv } from '../src/csv'
+import { findSeries, parseDates, rank, readImport, similarity, titleGuesses, type Candidate } from '../src/match'
+import { fromJson, toCsvExport, toJson, toMerge } from '../src/backup'
+import type { Film } from '../src/types'
+
+const cand = (id: number, title: string, year: number, votes = 100, originalTitle = title): Candidate => ({
+  id, title, originalTitle, year, votes, release: null, poster: null, backdrop: null, genres: [], runtime: null,
+  overview: '', directors: [], cast: [], detailsAt: 0,
+})
+const film = (id: number, p: Partial<Film> = {}): Film => ({
+  ...cand(id, 'Le "Grand", bleu', 1988), status: 'seen', watchedOn: null, rating: null, addedAt: 1, updatedAt: 1, ...p,
+})
+
+test('csv : guillemets, point-virgule, aller-retour', () => {
+  expect(parseCsv('\uFEFFTitle,Date\r\n"A, ""b""",1\r\n')).toEqual([['Title', 'Date'], ['A, "b"', '1']])
+  expect(parseCsv('a;b\n1;2')).toEqual([['a', 'b'], ['1', '2']])
+  expect(parseCsv('Title')).toEqual([['Title']])
+  expect(parseCsv(toCsv([['x\ny', null, 3]]))).toEqual([['x\ny', '', '3']])
+})
+test('dates : ordre français ou américain déduit du fichier', () => {
+  expect(parseDates(['03/04/2023', '25/12/2022'])).toEqual(['2023-04-03', '2022-12-25'])
+  expect(parseDates(['3/4/23', '12/25/22'])).toEqual(['2023-03-04', '2022-12-25'])
+  expect(parseDates(['2020-01-31', '', '31/02/2020'])).toEqual(['2020-01-31', null, null])
+})
+test('netflix : séries écartées, films à deux-points gardés', () => {
+  const t = ['Dark: Saison 1: Secrets', 'Kill Bill: Volume 2', 'Lupin: Partie 2: Chapitre 6', 'Mission: Impossible', 'The Crown: Season 4: Fairytale',
+    'Glass Onion: Une histoire à couteaux tirés', 'Show: A: 1', 'Show: A: 2', 'Show: B: 3', 'Black Mirror: Saison 3: San Junipero']
+  expect([...findSeries(t)]).toEqual([t[0], t[2], t[4], t[6], t[7], t[8], t[9]])
+})
+test('netflix : doublons regroupés avec la date la plus récente', () => {
+  const r = readImport('Title,Date\n"Roma","01/02/2020"\n"Roma","15/03/2021"\n"Dark: Saison 1: X","01/01/2020"')
+  expect(r).toMatchObject({ source: 'netflix', series: 1, rows: [{ title: 'Roma', date: '2021-03-15', status: 'seen' }] })
+})
+test('letterboxd : notes sur 5 converties, liste à voir reconnue', () => {
+  expect(readImport('Date,Name,Year,Letterboxd URI,Rating\n2024-01-01,Heat,1995,x,4.5').rows[0]).toMatchObject({ title: 'Heat', year: 1995, rating: 9, date: null })
+  expect(readImport('Date,Name,Year,Letterboxd URI\n2024-01-01,Heat,1995,x', 'watchlist.csv').rows[0].status).toBe('wish')
+})
+test('rapprochement : exact = sûr, homonymes crédibles = à vérifier', () => {
+  expect(similarity('Amélie', 'AMELIE')).toBe(1)
+  expect(rank('Roma', null, [cand(1, 'Roma', 2018, 9000), cand(2, 'Roma', 1972, 300)])).toMatchObject({ sure: true, candidates: [{ id: 1 }, { id: 2 }] })
+  expect(rank('Dune', null, [cand(1, 'Dune', 2021, 9000), cand(2, 'Dune', 1984, 3000)]).sure).toBe(false)
+  expect(rank('Dune', 1984, [cand(1, 'Dune', 2021, 9000), cand(2, 'Dune', 1984, 3000)])).toMatchObject({ sure: true, candidates: [{ id: 2 }, { id: 1 }] })
+  expect(rank('Roma', null, [cand(1, 'Roma', 2018, 9000), cand(2, 'Roma', 1972, 300)], '2010-01-01').candidates[0].id).toBe(2)
+  expect(rank('Zzz', null, [cand(1, 'Roma', 2018)]).candidates).toEqual([])
+})
+test('ocr : gros texte en premier, lignes voisines recollées', () => {
+  const g = titleGuesses([{ text: 'LE GRAND', height: 90, confidence: 90 }, { text: 'BLEU', height: 92, confidence: 92 }, { text: 'Regarder maintenant', height: 20, confidence: 95 }, { text: '|~', height: 200, confidence: 90 }])
+  expect(g.slice(0, 3)).toContain('LE GRAND BLEU')
+  expect(g[g.length - 1]).toBe('Regarder maintenant')
+})
+test('sauvegarde : aller-retour JSON et CSV, fusion', () => {
+  const f = film(5, { watchedOn: '2020-01-02', rating: 8 })
+  const { votes, ...clean } = f as any
+  expect(fromJson(toJson([f]))).toEqual([clean])
+  expect(readImport(toCsvExport([f])).rows).toEqual([{ title: f.title, year: 1988, date: '2020-01-02', rating: 8, status: 'seen', tmdbId: 5 }])
+  expect(() => fromJson('{}')).toThrow()
+  const cur = new Map([[1, film(1, { updatedAt: 5 })]])
+  expect(toMerge([film(1, { updatedAt: 3 }), film(2)], cur).map((x) => x.id)).toEqual([2])
+})
