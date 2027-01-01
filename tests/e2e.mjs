@@ -207,6 +207,19 @@ async function collection() {
     await page.getByLabel('Chercher dans ma liste').fill('zzz')
     await btn('Effacer les filtres').click()
   })
+  await step('plusieurs films écrits ou dictés', async () => {
+    await page.goto(BASE + '#/vus')
+    await btn('Écrire ou dicter plusieurs films').click()
+    await page.getByLabel('Écrivez ou dictez').fill('j’ai vu interstellar playtime et le samouraï aussi dune, heat\nZorglub')
+    await shot('15-liste')
+    await btn('Trouver les films').click()
+    await page.getByText('Est-ce bien ça ?').waitFor()
+    await page.getByText('Zorglub').waitFor()
+    await shot('16-liste-verifier')
+    await btn('Ajouter 3 films').click()
+    await page.getByText('3 films ajoutés').waitFor()
+    assert.equal(await page.getByLabel('Playtime, 1967').count(), 1)
+  })
   await step('film sans fiche, puis relié', async () => {
     await page.goto(BASE + '#/films')
     await page.getByLabel('Chercher un film').fill('Whiplash director cut')
@@ -268,7 +281,7 @@ async function small() {
   const { page, shot, step } = await open(true)
   await step('petit écran (320 px), textes longs', async () => {
     await page.setViewportSize({ width: 320, height: 640 })
-    for (const r of ['vus', 'avoir', 'films', 'film/7', 'ajouter', 'reglages', 'import', 'cle', 'choisir']) { await page.goto(BASE + '#/' + r); await shot('petit-' + r.replace('/', '-')) }
+    for (const r of ['vus', 'avoir', 'films', 'film/7', 'ajouter', 'reglages', 'import', 'liste', 'cle', 'choisir']) { await page.goto(BASE + '#/' + r); await shot('petit-' + r.replace('/', '-')) }
   })
 
 }

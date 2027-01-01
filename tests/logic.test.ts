@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { parseCsv, toCsv } from '../src/csv'
 import { findSeries, parseDates, rank, readImport, similarity, titleGuesses, type Candidate } from '../src/match'
 import { fromJson, toCsvExport, toJson, toMerge } from '../src/backup'
+import { canon, extract } from '../src/extract'
 import { pickSeeds, recommend } from '../src/reco'
 import type { Film } from '../src/types'
 
@@ -76,4 +77,28 @@ test('recommandations : notes, genres, films connus ou écartés, variété', ()
   expect(ids.indexOf(11)).toBeGreaterThan(0)
   expect(ids.indexOf(12)).toBeGreaterThan(ids.indexOf(11))
   expect(recommend(lib, [], new Set())).toEqual([])
+})
+
+const CATALOG = [['Titanic', 1997, 25000], ['Avatar', 2009, 31000], ["Avatar : La Voie de l'eau", 2022, 12000], ['Le Grand Bleu', 1988, 1900], ['Bleu', 1993, 900], ['Le Bon, la Brute et le Truand', 1966, 9000],
+  ["Harry Potter à l'école des sorciers", 2001, 27000], ['Harry Potter et la Chambre des secrets', 2002, 22000], ['Rocky II', 1979, 4000], ['Rocky', 1976, 8000], ['Dune', 2021, 12000], ['Dune', 1984, 3000],
+  ['La vie est belle', 1997, 13000], ['La Haine', 1995, 4000], ['Heat', 1995, 7000], ['Hier', 2018, 5], ['Intouchables', 2011, 17000], ['Vu', 2000, 9]].map(([t, y, v], i) => cand(i + 1, t as string, y as number, v as number))
+// Comme TMDB : tous les mots de la requête doivent figurer dans le titre.
+const fakeSearch = async (q: string) => {
+  const y = q.match(/^(.+) ((?:19|20)\d\d)$/)
+  const w = canon(y ? y[1] : q).split(' ')
+  return CATALOG.filter((m) => (!y || m.year === +y[2]) && w.every((x) => canon(m.title).split(' ').some((t) => t.startsWith(x))))
+}
+const titles = async (t: string) => (await extract(t, fakeSearch)).found.map((f) => f.options[0].title + (f.sure ? '' : '?'))
+test('texte libre : dictée sans ponctuation', async () => {
+  expect(await titles("alors j'ai vu titanic avatar le grand bleu et la haine puis intouchables")).toEqual(['Titanic', 'Avatar', 'Le Grand Bleu', 'La Haine', 'Intouchables'])
+  expect(await titles('hier la vie est belle heat rocky deux')).toEqual(['La vie est belle', 'Heat', 'Rocky II'])
+})
+test('texte libre : virgules, sagas, années, doublons, inconnus', async () => {
+  expect(await titles('Le bon, la brute et le truand, Heat')).toEqual(['Le Bon, la Brute et le Truand', 'Heat'])
+  expect(await titles("avatar la voie de l'eau")).toEqual(["Avatar : La Voie de l'eau"])
+  expect(await titles('dune 1984\nDune')).toEqual(['Dune', 'Dune?'])
+  const r = await extract('- Titanic\n- titanic\n2. tous les harry potter\n- Zorglub infernal', fakeSearch)
+  expect(r.found.map((f) => [f.options.length, f.multi])).toEqual([[1, false], [2, true]])
+  expect(r.unknown).toEqual(['Zorglub infernal'])
+  expect(await extract(' , \n', fakeSearch)).toEqual({ found: [], unknown: [] })
 })

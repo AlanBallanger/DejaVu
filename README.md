@@ -13,6 +13,7 @@ Ma collection de films : ceux que j'ai vus, ceux que je veux voir. Application w
 - **Films** : tout le catalogue, avec recherche, films en salle, prochaines sorties (dates françaises), genres et thèmes.
 - **À voir** : recommandations calculées sur le téléphone, et la liste des films mis de côté.
 - **Vus** : ma collection ; date et note sur 10 facultatives ; recherche, tri, genre.
+- **Plusieurs films d'un coup** : un texte écrit ou dicté en vrac est découpé en titres par comparaison avec le catalogue (`src/extract.ts`), sans IA, puis validé avant l'ajout.
 - **Image** : lit un titre sur une photo ou une capture avec Tesseract, sur l'appareil. On peut aussi partager une capture vers Dejavu.
 - **Netflix** : import du fichier d'historique (`netflix.com/viewingactivity` → « Tout télécharger »). Les séries sont écartées et les films déjà importés ne sont pas reproposés.
 - **Hors connexion** : collection, fiches et affiches restent consultables.

@@ -56,6 +56,7 @@ export function Library({ status, bare }: { status: Status; bare?: boolean }) {
         {list.length > 0 && <p class="count">{plural(list.length, 'film', 'films')}</p>}
         <GearButton />
       </header>}
+      {status === 'seen' && list.length > 0 && <button class="link bulk" onClick={() => go('liste')}>Écrire ou dicter plusieurs films</button>}
       {ready.value && !list.length && <Empty status={status} />}
       {status === 'wish' && list.length > 1 && (
         <button class="pick" onClick={() => go('choisir')}><strong>On regarde quoi ?</strong><span>Choisir un film dans ma liste</span></button>
@@ -93,7 +94,8 @@ const Empty = ({ status }: { status: Status }) => (
     <p>{status === 'seen'
       ? 'Ouvrez un film et touchez « Vu ». La date et la note sont facultatives.'
       : 'Ouvrez un film qui vous tente et touchez « À voir ».'}</p>
-    <button class="btn main" onClick={() => swap('films')}>Parcourir les films</button>
+    {status === 'seen' && <button class="btn main" onClick={() => go('liste')}>Écrire ou dicter mes films</button>}
+    <button class={status === 'seen' ? 'btn' : 'btn main'} onClick={() => swap('films')}>Parcourir les films</button>
     {status === 'seen' && <button class="btn" onClick={() => go('import')}>Importer depuis Netflix</button>}
   </Notice>
 )

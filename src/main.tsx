@@ -12,6 +12,7 @@ import { Attach, BrowsePage, Films } from './pages/discover.tsx'
 import { FilmPage } from './pages/film.tsx'
 import { WishPage } from './pages/wish.tsx'
 import { Photo } from './pages/photo.tsx'
+import { Bulk } from './pages/bulk.tsx'
 import { Import } from './pages/import.tsx'
 import { Key, Settings } from './pages/settings.tsx'
 import type { Browse } from './tmdb.ts'
@@ -33,6 +34,7 @@ function Page({ path }: { path: string }) {
     case 'parcourir': return <BrowsePage key={path} kind={a as Browse['kind']} value={b && decodeURIComponent(b)} />
     case 'choisir': return <Pick />
     case 'photo': return <Photo />
+    case 'liste': return <Bulk />
     case 'import': return <Import />
     case 'reglages': return <Settings />
     case 'cle': return <Key />
@@ -73,7 +75,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   let stale = false
   // Recharge dès l'ouverture ou en arrière-plan, jamais au milieu d'une photo, d'un import ou d'une saisie.
   const refresh = () => {
-    const safe = !['photo', 'import', 'cle', 'partage'].includes(route.value)
+    const safe = !['photo', 'import', 'liste', 'cle', 'partage'].includes(route.value)
     if (stale && safe && (performance.now() < 15_000 || document.hidden)) location.reload()
   }
   navigator.serviceWorker.addEventListener('controllerchange', () => {

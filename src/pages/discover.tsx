@@ -16,7 +16,11 @@ export function Films({ path }: { path: string }) {
   const searching = path !== 'films'
   const [q, setQ] = useState(searching ? last.q : '')
   // Le bouton retour d'Android ferme la recherche au lieu de quitter l'application.
-  useEffect(() => { if (!searching) setQ('') }, [path])
+  const previous = useRef(path)
+  useEffect(() => {
+    if (previous.current !== path && !searching) setQ('')
+    previous.current = path
+  }, [path])
   return (
     <main>
       <header class="top"><h1>Films</h1><GearButton /></header>
